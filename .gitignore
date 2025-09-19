@@ -1,0 +1,17 @@
+# Ignore dataset/images
+CropsData/
+
+# Python related
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.venv
+
+# Node related
+node_modules/
+
+# VSCode / IDE
+.vscode/
+.idea/
