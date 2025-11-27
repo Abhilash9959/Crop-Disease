@@ -45,8 +45,9 @@ const Index = () => {
       const formData = new FormData();
       formData.append('file', selectedFile);
 
-      // Call the /predict API
-      const predictResponse = await fetch('/predict', {
+      // Call the /predict API on backend_1
+      const apiBase = (import.meta as any)?.env?.VITE_API_URL ?? 'http://localhost:5001';
+      const predictResponse = await fetch(`${apiBase}/predict`, {
         method: 'POST',
         body: formData,
       });
@@ -55,17 +56,45 @@ const Index = () => {
         throw new Error('Failed to analyze image');
       }
 
-      const results: DiseaseResult[] = await predictResponse.json();
-      setDiseaseResults(results);
+      const data = await predictResponse.json();
+      let detectedCount = 0;
 
-      // If we have results, fetch knowledge base info for the top result
-      if (results.length > 0) {
-        await fetchKnowledgeBase(results[0].disease_name);
+      // Map backend_1 shape into DiseaseResult[] and KnowledgeBaseInfo
+      if (Array.isArray(data?.predictions)) {
+        const mappedResults: DiseaseResult[] = data.predictions.map((p: any) => ({
+          disease_name: p?.class_name ?? 'Unknown',
+          confidence: typeof p?.confidence === 'number' ? p.confidence : 0,
+          // No bbox provided currently; could be added later
+        }));
+        setDiseaseResults(mappedResults);
+        detectedCount = mappedResults.length;
+
+        const topName = data?.top_prediction?.class_name;
+        const kb = data?.knowledge;
+        if (topName && kb) {
+          const info: KnowledgeBaseInfo = {
+            disease_name: topName,
+            symptoms: Array.isArray(kb?.symptoms) ? kb.symptoms : [],
+            causes: Array.isArray(kb?.causes) ? kb.causes : [],
+            treatments: Array.isArray(kb?.solutions) ? kb.solutions : [],
+            confidence: typeof data?.top_prediction?.confidence === 'number' ? data.top_prediction.confidence : undefined,
+            severity: 'medium'
+          };
+          setKnowledgeInfo(info);
+        }
+      } else {
+        // Fallback: assume flat list of DiseaseResult[] as before
+        const results: DiseaseResult[] = data;
+        setDiseaseResults(results);
+        detectedCount = results.length;
+        if (results.length > 0) {
+          await fetchKnowledgeBase(results[0].disease_name);
+        }
       }
 
       toast({
         title: "Analysis complete",
-        description: `Detected ${results.length} potential issue(s)`,
+        description: `Detected ${detectedCount} potential issue(s)`,
       });
 
     } catch (error) {

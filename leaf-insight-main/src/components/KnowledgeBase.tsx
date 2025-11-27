@@ -29,6 +29,12 @@ export interface KnowledgeBaseInfo {
   confidence?: number;
   image_type?: 'plant' | 'non_plant' | 'unclear';
   warning_message?: string;
+
+  // NEW FIELDS
+  stages?: string[];                // Egg, Larva, Pupa, Adult
+  lifecycle_description?: string;   // lifecycle summary
+  damage_type?: string[];           // e.g. bore into bolls
+  host_range?: string[];            // other crops attacked
 }
 
 interface KnowledgeBaseProps {
@@ -95,22 +101,6 @@ export const KnowledgeBase: React.FC<KnowledgeBaseProps> = ({
     }
   };
 
-  const getSeverityColor = (severity?: string) => {
-    switch (severity) {
-      case 'high': return 'text-destructive';
-      case 'medium': return 'text-warning';
-      case 'low': return 'text-success';
-      default: return 'text-muted-foreground';
-    }
-  };
-
-  const getConfidenceColor = (confidence?: number) => {
-    if (!confidence) return 'text-muted-foreground';
-    if (confidence >= 0.8) return 'text-success';
-    if (confidence >= 0.6) return 'text-warning';
-    return 'text-destructive';
-  };
-
   const getConfidenceVariant = (confidence?: number) => {
     if (!confidence) return 'secondary';
     if (confidence >= 0.8) return 'default';
@@ -118,21 +108,16 @@ export const KnowledgeBase: React.FC<KnowledgeBaseProps> = ({
     return 'destructive';
   };
 
-  // Check if this might be a non-plant image
   const isPotentiallyNonPlant = () => {
     const nonPlantKeywords = [
-      'human', 'person', 'face', 'portrait', 'selfie', 'people', 'man', 'woman',
-      'animal', 'pet', 'dog', 'cat', 'car', 'building', 'furniture', 'object'
+      'human','person','face','portrait','selfie','people','man','woman',
+      'animal','pet','dog','cat','car','building','furniture','object'
     ];
-    
     const diseaseName = info.disease_name.toLowerCase();
     const symptoms = info.symptoms.join(' ').toLowerCase();
     const causes = info.causes.join(' ').toLowerCase();
-    
     return nonPlantKeywords.some(keyword => 
-      diseaseName.includes(keyword) || 
-      symptoms.includes(keyword) || 
-      causes.includes(keyword)
+      diseaseName.includes(keyword) || symptoms.includes(keyword) || causes.includes(keyword)
     );
   };
 
@@ -163,7 +148,6 @@ export const KnowledgeBase: React.FC<KnowledgeBaseProps> = ({
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Warning Banner for potentially incorrect predictions */}
         {showWarning && (
           <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
             <div className="flex items-start gap-3">
@@ -173,7 +157,8 @@ export const KnowledgeBase: React.FC<KnowledgeBaseProps> = ({
                   ⚠️ Prediction Accuracy Warning
                 </h4>
                 <p className="text-amber-700 text-sm mb-3">
-                  This prediction may not be accurate. The image might not contain a plant, or the AI model may be uncertain.
+                  {info.warning_message || 
+                   'This prediction may not be accurate. The image might not contain a plant, or the AI model may be uncertain.'}
                 </p>
                 <div className="flex gap-2">
                   {onRetakePhoto && (
@@ -202,7 +187,7 @@ export const KnowledgeBase: React.FC<KnowledgeBaseProps> = ({
           </div>
         )}
 
-        {/* Disease Name and Description */}
+        {/* Disease Name & Description */}
         <div>
           <h3 className="text-xl font-bold mb-2">{info.disease_name}</h3>
           {info.description && (
@@ -266,7 +251,7 @@ export const KnowledgeBase: React.FC<KnowledgeBaseProps> = ({
           </div>
         </div>
 
-        {/* Prevention (if available) */}
+        {/* Prevention */}
         {info.prevention && info.prevention.length > 0 && (
           <>
             <Separator />
@@ -276,13 +261,72 @@ export const KnowledgeBase: React.FC<KnowledgeBaseProps> = ({
                 Prevention
               </h4>
               <div className="grid gap-2">
-                {info.prevention.map((prevention, index) => (
+                {info.prevention.map((prev, index) => (
                   <div key={index} className="flex items-start gap-2">
                     <div className="w-2 h-2 rounded-full bg-primary mt-2 flex-shrink-0" />
-                    <p className="text-sm leading-relaxed">{prevention}</p>
+                    <p className="text-sm leading-relaxed">{prev}</p>
                   </div>
                 ))}
               </div>
+            </div>
+          </>
+        )}
+
+        {/* NEW: Life Stages */}
+        {info.stages && info.stages.length > 0 && (
+          <>
+            <Separator />
+            <div className="space-y-3">
+              <h4 className="flex items-center gap-2 font-semibold text-lg">
+                <Bug className="h-5 w-5 text-purple-600" />
+                Life Stages
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {info.stages.map((stage, idx) => (
+                  <Badge key={idx} variant="outline">{stage}</Badge>
+                ))}
+              </div>
+              {info.lifecycle_description && (
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {info.lifecycle_description}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* NEW: Damage Type */}
+        {info.damage_type && info.damage_type.length > 0 && (
+          <>
+            <Separator />
+            <div className="space-y-3">
+              <h4 className="flex items-center gap-2 font-semibold text-lg">
+                <AlertCircle className="h-5 w-5 text-rose-600" />
+                Damage Type
+              </h4>
+              <ul className="list-disc pl-5 text-sm">
+                {info.damage_type.map((dmg, i) => (
+                  <li key={i}>{dmg}</li>
+                ))}
+              </ul>
+            </div>
+          </>
+        )}
+
+        {/* NEW: Host Range */}
+        {info.host_range && info.host_range.length > 0 && (
+          <>
+            <Separator />
+            <div className="space-y-3">
+              <h4 className="flex items-center gap-2 font-semibold text-lg">
+                <Shield className="h-5 w-5 text-green-600" />
+                Host Range
+              </h4>
+              <ul className="list-disc pl-5 text-sm">
+                {info.host_range.map((host, i) => (
+                  <li key={i}>{host}</li>
+                ))}
+              </ul>
             </div>
           </>
         )}

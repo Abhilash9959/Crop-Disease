@@ -40,8 +40,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
   const effectiveSelectedImage = selectedImage ?? localPreviewUrl;
   const loading = isLoading ?? internalLoading;
 
-  const API_BASE = (import.meta as any)?.env?.VITE_API_URL ?? 'http://localhost:8000';
+  const API_BASE = (import.meta as any)?.env?.VITE_API_URL ?? 'http://localhost:5001';
   const PREDICT_URL = `${API_BASE}/predict`;
+  const ENABLE_INTERNAL_PREDICT = false; // Let parent handle prediction
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -263,6 +264,11 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
       // ignore consumer errors
     }
 
+    if (!ENABLE_INTERNAL_PREDICT) {
+      // Parent (Index.tsx) will perform the API call
+      return;
+    }
+
     const form = new FormData();
     form.append('file', file);
 
@@ -277,13 +283,24 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         throw new Error(message);
       }
       const data = await response.json();
-      // Basic validation of expected shape
-      if (
+      // Support backend_1 shape: { predictions, top_prediction, knowledge }
+      if (Array.isArray(data?.predictions) && data?.top_prediction && data?.knowledge) {
+        const top = data.top_prediction;
+        const knowledge = data.knowledge;
+        setPrediction({
+          disease_name: top?.class_name ?? 'Unknown',
+          symptoms: Array.isArray(knowledge?.symptoms) ? knowledge.symptoms : [],
+          causes: Array.isArray(knowledge?.causes) ? knowledge.causes : [],
+          solutions: Array.isArray(knowledge?.solutions) ? knowledge.solutions : [],
+          confidence: typeof top?.confidence === 'number' ? top.confidence : undefined,
+        });
+      } else if (
         typeof data?.disease_name === 'string' &&
         Array.isArray(data?.symptoms) &&
         Array.isArray(data?.causes) &&
         Array.isArray(data?.solutions)
       ) {
+        // Also support legacy flat shape
         setPrediction({
           disease_name: data.disease_name,
           symptoms: data.symptoms,
